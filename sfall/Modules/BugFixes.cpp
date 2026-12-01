@@ -3948,6 +3948,35 @@ skip:
 	}
 }
 
+// Detached objects have no world bounds to return
+// Give callers a harmless one-pixel refresh instead of leaving the bounds undefined
+static __declspec(naked) void obj_erase_object_hack() {
+	__asm { // edx - RECT* rect
+		test edx, edx;
+		jz   end;
+		xor  ecx, ecx;
+		mov  [edx], ecx;
+		mov  [edx + 4], ecx;
+		mov  [edx + 8], ecx;
+		mov  [edx + 12], ecx;
+end: // overwritten engine code
+		mov  ecx, eax;
+		mov  esi, edx;
+		test eax, eax;
+		retn;
+	}
+}
+
+static __declspec(naked) void obj_destroy_object_hook() {
+	__asm {
+		cmp  ds:[FO_VAR_outlined_object], eax;
+		jne  end;
+		mov  dword ptr ds:[FO_VAR_outlined_object], 0;
+end:
+		jmp  fo::funcoffs::mem_free_;
+	}
+}
+
 // Missing game initialization
 void BugFixes::OnBeforeGameInit() {
 	Initialization();
@@ -4915,6 +4944,18 @@ void BugFixes::init() {
 		0x47DE84  // LoadSlot_
 	};
 	MakeCalls(LoadSaveSlot_hack, loadSaveSlotMsgAddr);
+
+	// Initialize the rect struct in obj_erase_object_ engine function (safeguard for detached objects)
+	MakeCall(0x48B102, obj_erase_object_hack, 1);
+
+	// Fix use-after-free of highlighted item after map change
+	const DWORD objDestroyMemFreeAddr[] = {
+		0x48D808, // obj_destroy_object_
+		0x48DAF9, // obj_remove_ (inlined)
+		//0x489065, // obj_load_func_ (inlined, not needed)
+		//0x48D4C8  // obj_load_obj_ (inlined, not needed)
+	};
+	HookCalls(obj_destroy_object_hook, objDestroyMemFreeAddr);
 }
 
 }
