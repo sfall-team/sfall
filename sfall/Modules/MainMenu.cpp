@@ -37,12 +37,11 @@ static long MainMenuTextOffset; // sum: x + (y * w)
 static long OverrideColour, OverrideColour2;
 
 static __declspec(naked) void MainMenuHookButtonYOffset() {
-	static const DWORD MainMenuButtonYHookRet = 0x48184A;
 	__asm {
 		xor edi, edi;
 		xor esi, esi;
 		mov ebp, MainMenuYOffset;
-		jmp MainMenuButtonYHookRet;
+		retn;
 	}
 }
 
@@ -79,7 +78,7 @@ void MainMenu::init() {
 	if (offset = IniReader::GetConfigInt("Misc", "MainMenuOffsetY", 0)) {
 		MainMenuYOffset = offset;
 		MainMenuTextOffset += offset * 640;
-		MakeJump(0x481844, MainMenuHookButtonYOffset);
+		MakeCall(0x481844, MainMenuHookButtonYOffset, 1);
 	}
 	if (MainMenuTextOffset) {
 		MakeCall(0x481933, MainMenuHookTextYOffset, 1);
