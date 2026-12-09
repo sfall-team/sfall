@@ -28,17 +28,48 @@ static const int exitsPerElevator = 4;
 static const int vanillaElevatorCount = 24;
 static const int elevatorCount = 50; // The maximum allowed for Elevator stub in the BIS mapper
 
-static DWORD elevatorType[elevatorCount] = {0};
+static long elevatorType[elevatorCount] = {0};
 static fo::ElevatorExit elevatorExits[elevatorCount][exitsPerElevator] = {0}; // _retvals
 static fo::ElevatorFrms elevatorsFrms[elevatorCount] = {0};                   // _intotal
-static DWORD elevatorsBtnCount[elevatorCount] = {0};                          // _btncount
+static long elevatorsBtnCount[elevatorCount] = {0};                           // _btncount
 
 static bool Inited = false;
 
+static long __fastcall GetCustomElevatorLevel(long type, long map) {
+	auto exits = elevatorExits[type];
+	long elev = fo::var::map_elevation;
+	long matchingLevel = -1, mapMatches = 0;
+
+	for (long level = 0, btnCount = elevatorsBtnCount[type]; level < btnCount; level++) {
+		if (exits[level].id != map) continue;
+		if (exits[level].elevation == elev) return level;
+		mapMatches++;
+		matchingLevel = level;
+	}
+	// If there is no exact map/elevation match but the current map appears only once, use its destination index
+	// If the map appears multiple times and none of them have the current elevation, use the first button
+	return (mapMatches == 1) ? matchingLevel : 0;
+}
+
 static __declspec(naked) void GetMenuHook() {
+	static const DWORD CustomElevatorMenuRet = 0x43F04C;
 	__asm {
+		mov  esi, eax; // elevator type
 		mov  eax, elevatorType[eax * 4];
-		jmp  fo::funcoffs::elevator_start_;
+		call fo::funcoffs::elevator_start_;
+		cmp  eax, -1;
+		je   end;
+		cmp  esi, vanillaElevatorCount;
+		jl   end;
+		mov  edx, [edx]; // map number
+		mov  ecx, esi;
+		call GetCustomElevatorLevel;
+		mov  edx, dword ptr [esp + 0x30 - 0x24 + 4]; // pointer to elevation
+		mov  [edx], eax;
+		add  esp, 4;
+		jmp  CustomElevatorMenuRet;
+end:
+		retn;
 	}
 }
 
@@ -93,7 +124,7 @@ static void LoadElevators(const char* elevFile) {
 		int type = IniReader::GetInt(section, "Image", elevatorType[i], elevFile);
 		elevatorType[i] = min(type, elevatorCount - 1);
 		if (i >= vanillaElevatorCount) {
-			int cBtn = IniReader::GetInt(section, "ButtonCount", 2, elevFile);
+			int cBtn = IniReader::GetInt(section, "ButtonCount", elevatorsBtnCount[type], elevFile);
 			if (cBtn < 2) cBtn = 2;
 			elevatorsBtnCount[i] = min(cBtn, exitsPerElevator);
 		}
@@ -121,6 +152,7 @@ static void ElevatorsInit() {
 	SafeWriteBatch<DWORD>((DWORD)&elevatorExits[0][0].tile, {0x43EFEA, 0x43F315});
 	SafeWrite32(0x43F309, (DWORD)&elevatorExits[0][0].elevation);
 
+	// _intotal
 	SafeWrite32(0x43F438, (DWORD)&elevatorsFrms[0].main);
 	SafeWrite32(0x43F475, (DWORD)&elevatorsFrms[0].buttons);
 
@@ -134,7 +166,7 @@ static void ElevatorsInit() {
 }
 
 static long __fastcall Check4EscKey(long type, long map) {
-	fo::ElevatorExit* exits = (Inited) ? elevatorExits[type] : fo::var::retvals[type];
+	auto exits = (Inited) ? elevatorExits[type] : fo::var::retvals[type];
 	long elev = fo::var::map_elevation;
 	for (long i = 0; i < exitsPerElevator; i++) {
 		if (exits[i].id == map && exits[i].elevation == elev) {

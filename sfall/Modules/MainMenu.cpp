@@ -40,12 +40,11 @@ long MainMenu::mTextOffset; // sum: x + (y * w)
 static long OverrideColour, OverrideColour2;
 
 static __declspec(naked) void MainMenuHookButtonYOffset() {
-	static const DWORD MainMenuButtonYHookRet = 0x48184A;
 	__asm {
 		xor edi, edi;
 		xor esi, esi;
 		mov ebp, MainMenu::mYOffset;
-		jmp MainMenuButtonYHookRet;
+		retn;
 	}
 }
 
@@ -88,7 +87,7 @@ void MainMenu::init() {
 	}
 	if (!HRP::Setting::IsEnabled()) {
 		if (mXOffset) SafeWrite32(0x48187C, 30 + mXOffset); // button
-		if (mYOffset) MakeJump(0x481844, MainMenuHookButtonYOffset);
+		if (mYOffset) MakeCall(0x481844, MainMenuHookButtonYOffset, 1);
 
 		mTextOffset = mXOffset + (mYOffset * 640);
 		if (mTextOffset) MakeCall(0x481933, MainMenuHookTextYOffset, 1);
