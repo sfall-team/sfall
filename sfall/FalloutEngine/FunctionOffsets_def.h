@@ -1,5 +1,6 @@
 // X-Macro for function offsets
 
+FUNC(__CHP,                           0x4D9B64) // float-to-int truncation
 FUNC(AM_ReadEntry_,                   0x41C8CC)
 FUNC(AM_ReadMainHeader_,              0x41CB50)
 FUNC(Add4thTagSkill_,                 0x43D6F8)
