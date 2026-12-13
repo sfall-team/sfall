@@ -207,12 +207,23 @@ end:
 	}
 }
 
+static __declspec(naked) void elevator_select_hook() {
+	static const float half = 0.5f;
+	__asm {
+		fadd dword ptr [half]; // for rounding
+		jmp  fo::funcoffs::__CHP;
+	}
+}
+
 void Elevators::init() {
 	// Allow pressing the Esc key to cancel the elevator selection
 	MakeCall(0x43F113, elevator_select_hack, 2);
 	// Additional error handling
 	SafeWrite32(0x43F2D7, 0x78DB8590); // cmp ebx, 27; jz > test ebx, ebx; js
 	HookCalls(scripts_check_state_hook, {0x4A40C9, 0x4A43EA});
+
+	// Fix for overshoot in the dial indicator when moving from level 3 to level 2 in a 3-level elevator
+	HookCall(0x43F256, elevator_select_hook);
 
 	auto elevPath = IniReader::GetConfigString("Misc", "ElevatorsFile", "");
 	if (!elevPath.empty()) {
