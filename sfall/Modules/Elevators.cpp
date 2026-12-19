@@ -18,6 +18,7 @@
 
 #include "..\main.h"
 #include "..\FalloutEngine\Fallout2.h"
+#include "..\Utils.h"
 
 #include "Elevators.h"
 
@@ -28,17 +29,18 @@ static const int exitsPerElevator = 4;
 static const int vanillaElevatorCount = 24;
 static const int elevatorCount = 50; // The maximum allowed for Elevator stub in the BIS mapper
 
-static long elevatorType[elevatorCount] = {0};
+static DWORD elevatorType[elevatorCount] = {0};
 static fo::ElevatorExit elevatorExits[elevatorCount][exitsPerElevator] = {0}; // _retvals
 static fo::ElevatorFrms elevatorsFrms[elevatorCount] = {0};                   // _intotal
-static long elevatorsBtnCount[elevatorCount] = {0};                           // _btncount
+static DWORD elevatorsBtnCount[elevatorCount] = {0};                          // _btncount
+static BYTE elevatorsBtnKeys[elevatorCount][exitsPerElevator] = {0};          // _keytable
 
 static bool Inited = false;
 
 static long __fastcall GetCustomElevatorLevel(long type, long map) {
 	auto exits = elevatorExits[type];
 	long elev = fo::var::map_elevation;
-	long matchingLevel = -1, mapMatches = 0;
+	long matchingLevel = 0, mapMatches = 0;
 
 	for (long level = 0, btnCount = elevatorsBtnCount[type]; level < btnCount; level++) {
 		if (exits[level].id != map) continue;
@@ -76,13 +78,7 @@ end:
 static __declspec(naked) void CheckHotKeysHook() {
 	__asm {
 		mov  eax, elevatorType[eax * 4];
-		cmp  eax, vanillaElevatorCount;
-		jge  skip; // skip hotkeys data (prevent array out of bounds error)
-		call fo::funcoffs::Check4Keys_;
-		retn;
-skip:
-		xor  eax, eax;
-		retn;
+		jmp  fo::funcoffs::Check4Keys_;
 	}
 }
 
@@ -115,18 +111,25 @@ static void LoadElevators(const char* elevFile) {
 	memcpy(elevatorExits, fo::var::retvals, sizeof(fo::ElevatorExit) * vanillaElevatorCount * exitsPerElevator);
 	memcpy(elevatorsFrms, (void*)FO_VAR_intotal, sizeof(fo::ElevatorFrms) * vanillaElevatorCount);
 	memcpy(elevatorsBtnCount, (void*)FO_VAR_btncnt, sizeof(DWORD) * vanillaElevatorCount);
+	memcpy(elevatorsBtnKeys, (void*)FO_VAR_keytable, sizeof(BYTE) * vanillaElevatorCount * exitsPerElevator);
 
 	for (int i = 0; i < vanillaElevatorCount; i++) elevatorType[i] = i;
 
 	char section[4];
 	for (int i = 0; i < elevatorCount; i++) {
 		_itoa_s(i, section, 10);
-		int type = IniReader::GetInt(section, "Image", elevatorType[i], elevFile);
-		elevatorType[i] = min(type, elevatorCount - 1);
+		int type = clamp(IniReader::GetInt(section, "Image", elevatorType[i], elevFile), 0, elevatorCount - 1);
+		elevatorType[i] = type;
 		if (i >= vanillaElevatorCount) {
-			int cBtn = IniReader::GetInt(section, "ButtonCount", elevatorsBtnCount[type], elevFile);
-			if (cBtn < 2) cBtn = 2;
-			elevatorsBtnCount[i] = min(cBtn, exitsPerElevator);
+			int btnCount = clamp(IniReader::GetInt(section, "ButtonCount", elevatorsBtnCount[type], elevFile), 2, exitsPerElevator);
+			elevatorsBtnCount[i] = btnCount;
+
+			auto btnKeys = IniReader::GetList(section, "ButtonKeys", "", ',', elevFile);
+			for (int n = 0, keyCount = btnKeys.size(); n < keyCount && n < btnCount; n++) {
+				if (!btnKeys[n].empty()) {
+					elevatorsBtnKeys[i][n] = static_cast<BYTE>(toupper(static_cast<BYTE>(btnKeys[n][0])));
+				}
+			}
 		}
 		elevatorsFrms[i].main = IniReader::GetInt(section, "MainFrm", elevatorsFrms[i].main, elevFile);
 		elevatorsFrms[i].buttons = IniReader::GetInt(section, "ButtonsFrm", elevatorsFrms[i].buttons, elevFile);
@@ -161,6 +164,9 @@ static void ElevatorsInit() {
 	MakeCall(0x43F05D, GetNumButtonsHack, 2);
 	MakeCall(0x43F184, GetNumButtonsHack, 2);
 	MakeCall(0x43F1E4, GetNumButtonsHack, 2);
+
+	// _keytable
+	SafeWrite32(0x43F754, (DWORD)elevatorsBtnKeys);
 
 	Inited = true;
 }
@@ -215,6 +221,14 @@ static __declspec(naked) void elevator_select_hook() {
 	}
 }
 
+static __declspec(naked) void Check4Keys_hook() {
+	__asm {
+		call fo::funcoffs::toupper_;
+		mov  ebx, eax; // store uppercase character for later use
+		retn;
+	}
+}
+
 void Elevators::init() {
 	// Allow pressing the Esc key to cancel the elevator selection
 	MakeCall(0x43F113, elevator_select_hack, 2);
@@ -224,6 +238,9 @@ void Elevators::init() {
 
 	// Fix for overshoot in the dial indicator when moving from level 3 to level 2 in a 3-level elevator
 	HookCall(0x43F256, elevator_select_hook);
+
+	// Fix for elevator letter hotkeys being case-sensitive
+	HookCall(0x43F744, Check4Keys_hook);
 
 	auto elevPath = IniReader::GetConfigString("Misc", "ElevatorsFile", "");
 	if (!elevPath.empty()) {

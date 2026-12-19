@@ -198,6 +198,7 @@
 #define FO_VAR_itemButtonRect             0x518F7C
 #define FO_VAR_itemCurrentItem            0x518F78
 #define FO_VAR_kb_lock_flags              0x51E2EA
+#define FO_VAR_keytable                   0x43EEFC
 #define FO_VAR_language                   0x56C970  // aka _darn_foreign_sub_path
 #define FO_VAR_last_buttons               0x51E2AC
 #define FO_VAR_last_button_winID          0x51E404
