@@ -303,6 +303,30 @@ static void ResetDevice(bool create) {
 	shaderVertices[3].y = (float)gHeight - 0.5f;
 	shaderVertices[3].x = (float)gWidth - 0.5f;
 
+	float gameAspect = (float)ResWidth / (float)ResHeight;
+	float winAspect = (float)gWidth / (float)gHeight;
+
+	long offset;
+	if (gameAspect > winAspect) {
+		// scales height proportionally and places the game surface at the center of the window along the Y-axis
+		long height = (long)(ResHeight * gWidth / ResWidth);
+		offset = ((long)gHeight - height) / 2;
+
+		shaderVertices[0].y += offset;
+		shaderVertices[2].y += offset;
+		shaderVertices[1].y -= offset;
+		shaderVertices[3].y -= offset;
+	} else if (gameAspect < winAspect) {
+		// scales width proportionally and places the game surface at the center of the window along the X-axis
+		long width = (long)(ResWidth * gHeight / ResHeight);
+		offset = ((long)gWidth - width) / 2;
+
+		shaderVertices[0].x += offset;
+		shaderVertices[1].x += offset;
+		shaderVertices[2].x -= offset;
+		shaderVertices[3].x -= offset;
+	}
+
 	d3d9Device->CreateVertexBuffer(4 * sizeof(VertexFormat), D3DUSAGE_WRITEONLY | (software ? D3DUSAGE_SOFTWAREPROCESSING : 0), _VERTEXFORMAT, D3DPOOL_DEFAULT, &vertexSfallRes, 0);
 	vertexSfallRes->Lock(0, 0, &vertexPointer, 0);
 	CopyMemory(vertexPointer, shaderVertices, sizeof(shaderVertices));
@@ -415,6 +439,8 @@ static void Refresh() {
 
 	d3d9Device->SetStreamSource(0, vertexSfallRes, 0, sizeof(VertexFormat));
 	d3d9Device->SetRenderTarget(0, backBuffer);
+
+	d3d9Device->Clear(0, NULL, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
 
 	d3d9Device->DrawPrimitive(D3DPT_TRIANGLESTRIP, 0, 2); // render square with a texture image (mainTexD/sTex1/sTex2) to the backBuffer
 	DrawFPS();
