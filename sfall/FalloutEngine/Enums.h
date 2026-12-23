@@ -848,6 +848,7 @@ namespace Fields {
 	{
 		ctdAttackerFlags  = 0x15, // flags2Source
 		ctdTarget         = 0x20,
+		ctdBodyPart       = 0x28,
 		ctdMainTarget     = 0x38,
 		ctdExtraTarget1   = 0x40,
 	};

@@ -41,7 +41,7 @@ void CreditsScreen::init() {
 	sf::SafeWrite32(0x42C94F, Setting::ScreenWidth());
 
 	sf::HookCall(0x42CA38, credits_hook_buf_to_buf_art);
-	sf::SafeWrite16(0x42CA21, 0x9009); // remove 'add edi, eax'
+	sf::SafeWrite16(0x42CA21, 0x9090); // remove 'add edi, eax'
 
 	sf::MakeCall(0x42CAAE, credits_hack);
 

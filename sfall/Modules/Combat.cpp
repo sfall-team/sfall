@@ -185,7 +185,7 @@ static __declspec(naked) void compute_spray_hack() {
 //		push ecx;      // current ammo in weapon
 		push eax;      // rounds in burst attack, need to set ebp
 		call divide_burst_rounds_by_ammo_cost;
-		mov  ebp, eax; // overwriten code
+		mov  ebp, eax; // overwritten engine code
 //		pop  ecx;
 //		pop  edx;
 		retn;
@@ -480,11 +480,25 @@ static void BodypartHitReadConfig() {
 	bodyPartHit.Uncalled  = static_cast<long>(IniReader::GetConfigInt("Misc", "BodyHit_Torso_Uncalled",  0));
 }
 
-static __declspec(naked) void  ai_pick_hit_mode_hook_bodypart() {
+static __declspec(naked) void ai_pick_hit_mode_hook_bodypart() {
 	using fo::Uncalled;
 	__asm {
 		mov  ebx, Uncalled; // replace Body_Torso with Body_Uncalled
 		jmp  fo::funcoffs::determine_to_hit_;
+	}
+}
+
+static __declspec(naked) void combatai_msg_hack() {
+	using fo::Torso;
+	using fo::Uncalled;
+	using namespace fo::Fields;
+	__asm {
+		mov  eax, [eax + ctdBodyPart]; // ctd.bodyPart
+		mov  edi, Torso;
+		cmp  eax, Uncalled;
+		cmove eax, edi;
+		mov  [esp + 0x30 - 0x10 + 4], edx; // overwritten engine code
+		retn;
 	}
 }
 
@@ -607,6 +621,8 @@ void Combat::init() {
 	SafeWrite8(0x42A713, fo::BodyPart::Groin); // Body_Uncalled > Body_Groin (ai_called_shot_)
 	SafeWriteBatch<BYTE>(fo::BodyPart::Uncalled, bodypartAddr); // replace Body_Torso with Body_Uncalled
 	HookCalls(ai_pick_hit_mode_hook_bodypart, {0x429E8C, 0x429ECC, 0x429F09});
+	// Fix missing combat taunts when a target is hit with unaimed shots
+	MakeCall(0x42B72E, combatai_msg_hack, 2);
 
 	LoadGameHook::OnGameReset() += ResetOnGameLoad;
 }
