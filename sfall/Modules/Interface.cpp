@@ -1239,6 +1239,17 @@ end: // overwritten engine code
 	}
 }
 
+static __declspec(naked) void gdReviewDisplay_hack() {
+	__asm {
+		mov  ebx, eax;
+		mov  eax, -3;
+		cmp  ebx, 407; // vertical position limit
+		cmovge ecx, eax;
+		cmp  ecx, eax;
+		retn;
+	}
+}
+
 static __declspec(naked) void editor_design_hook_stat_button() {
 	using namespace fo;
 	__asm {
@@ -1301,8 +1312,15 @@ static void InterfaceWindowPatch() {
 	SafeWriteBatch<DWORD>(154, {0x471E20, 0x472F24}); // was 152
 	SafeWriteBatch<DWORD>(190, {0x471E1B, 0x472F1F}); // was 188
 
+	// Cosmetic fix to the dialog review window
+	// to prevent the player name from being displayed at the bottom of the window when the text is longer than one screen
+	MakeCall(0x445ECC, gdReviewDisplay_hack);
+
+	// Increase the maximum text width of the player and NPC names in the dialog review window
+	SafeWriteBatch<DWORD>(330, {0x445E58, 0x445F07}); // was 180 (gdReviewDisplay_)
+
 	// Fix for minor visual glitch when selecting perks that modify SPECIAL stats
-	SafeWriteBatch<BYTE>(65, {0x434C76, 0x434D2A, 0x434E00, 0x434EB5}); // PrintBasicStat_ (was 40)
+	SafeWriteBatch<BYTE>(65, {0x434C76, 0x434D2A, 0x434E00, 0x434EB5}); // was 40 (PrintBasicStat_)
 
 	// Fix for minor visual glitch when cycling through information cards (DrawInfoWin_, folder_scroll_)
 	SafeWriteBatch<DWORD>(290, {0x4365EF, 0x43E1CC}); // was 277
@@ -1315,10 +1333,10 @@ static void InterfaceWindowPatch() {
 	SafeWriteBatch<WORD>(0x9090, {0x433901, 0x433966}); // remove incorrect button ID assignment (CharEditStart_)
 
 	// Increase the max text width of the player name on the character screen
-	SafeWriteBatch<BYTE>(127, {0x435160, 0x435189}); // 100 (PrintBigname_)
+	SafeWriteBatch<BYTE>(127, {0x435160, 0x435189}); // was 100 (PrintBigname_)
 
 	// Increase the max text width of the information card on the character screen
-	SafeWriteBatch<BYTE>(146, {0x43ACD5, 0x43DD37}); // 136, 133 (DrawCard_, DrawCard2_)
+	SafeWriteBatch<BYTE>(146, {0x43ACD5, 0x43DD37}); // was 136, 133 (DrawCard_, DrawCard2_)
 
 	// Increase the width of the mouse drop area from 64px to 80px for the PC's and NPC's inventory on the barter screen
 	// barter_move_from_table_inventory_

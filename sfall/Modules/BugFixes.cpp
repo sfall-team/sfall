@@ -2210,7 +2210,7 @@ static __declspec(naked) void process_rads_hook_msg() {
 		call GetLoopFlags;
 		test eax, PIPBOY;
 		jz   skip;
-		mov  eax, 1;
+		mov  eax, 1; // cursorType: standard arrow
 		call fo::funcoffs::gmouse_set_cursor_;
 skip:
 		mov  ebx, ds:[FO_VAR_game_user_wants_to_quit];
@@ -3204,17 +3204,6 @@ skip0:
 skip1:
 		mov  eax, edi;
 		jmp  fo::funcoffs::win_show_;
-	}
-}
-
-static __declspec(naked) void gdReviewDisplay_hack() {
-	__asm {
-		mov  ebx, eax;
-		mov  eax, -3;
-		cmp  ebx, 407; // vertical position limit
-		cmovge ecx, eax;
-		cmp  ecx, eax;
-		retn;
 	}
 }
 
@@ -4700,10 +4689,6 @@ void BugFixes::init() {
 
 	// Fix for the player's money not being displayed in the dialog window after leaving the barter/combat control interface
 	HookCall(0x447ACD, gdialog_bk_hook);
-
-	// Cosmetic fix to the dialog review interface
-	// to prevent the player name from being displayed at the bottom of the window when the text is longer than one screen
-	MakeCall(0x445ECC, gdReviewDisplay_hack);
 
 	// TODO: If a bug is found that leads to an animation glitch, then this fix can be removed
 	// Fix crash or animation glitch of the critter in combat when an explosion from explosives and the AI attack animation are
