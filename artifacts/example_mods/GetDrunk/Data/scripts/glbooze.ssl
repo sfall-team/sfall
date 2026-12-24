@@ -19,7 +19,7 @@ procedure start begin
 
 	if (metarule(22, 0)) then return; //is_loading_game
 	if (game_loaded) then begin
-		if (not graphics_funcs_available) then begin
+		if (graphics_funcs_available == false) then begin
 			display_msg("ERROR: You must set sfall to use graphics mode 4 or 5 to use this mod");
 			return;
 		end else begin

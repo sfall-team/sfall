@@ -4,6 +4,8 @@
    You can use this to make any tweaks you want to these skills.
 */
 
+#pragma sce
+
 #include "../../scripting/headers/define_lite.h"
 #include "../../scripting/headers/define_extra.h"
 #include "../../scripting/headers/sfall.h"
@@ -34,10 +36,10 @@ procedure skill_use_slot_available(variable skill) begin
    variable slot, time, hoursSinceLastUsage, timesUsed;
 
    // Lazy init array
-   if (not times_skill_used) then
+   if (times_skill_used == 0) then
       times_skill_used := create_array_map;
 
-   if (not times_skill_used[skill]) then
+   if (times_skill_used[skill] == 0) then
       times_skill_used[skill] := create_array_list(SKILLS_MAX_USES_PER_DAY);
 
    timesUsed := times_skill_used[skill];
@@ -73,7 +75,7 @@ procedure skill_use_slot_add(variable skill) begin
 end
 
 procedure critter_is_dead(variable critter) begin
-   if (not critter) then
+   if (critter == 0) then
       return false;
 
    if (obj_type(critter) != OBJ_TYPE_CRITTER) then
@@ -89,7 +91,7 @@ procedure critter_is_dead(variable critter) begin
 end
 
 procedure critter_body_type(variable critter) begin
-   if (not critter) then begin
+   if (critter == 0) then begin
       debug_msg("\nError: critter_body_type: pobj was NULL!");
       return CR_BODY_BIPED;
    end
@@ -101,7 +103,7 @@ procedure critter_body_type(variable critter) begin
 end
 
 procedure critter_is_crippled(variable critter) begin
-   if (not critter) then
+   if (critter == 0) then
       return false;
 
    if (obj_type(critter) != OBJ_TYPE_CRITTER) then
@@ -185,7 +187,7 @@ procedure use_healing_skill(variable user, variable target, variable skill, vari
 
    isRobot := (critter_body_type(target) == CR_BODY_ROBOTIC);
    isRepair := (skill == SKILL_REPAIR);
-   if (isRepair and not isRobot) then begin
+   if (isRepair and isRobot == false) then begin
       // You cannot repair that.
       display_msg(mstr_skill(553));
       return false;
@@ -210,16 +212,16 @@ procedure use_healing_skill(variable user, variable target, variable skill, vari
    curHp := critter_cur_hp(target);
    maxHp := critter_max_hp(target);
    healingAttempts := 1;
-   if (curHp < maxHp or (not isFirstAid and critter_is_crippled(target))) then begin
+   if (curHp < maxHp or (isFirstAid == false and critter_is_crippled(target))) then begin
       variable skillUseSlotAdded, roll, i, prefixMsg,
          critChance := get_critter_stat(user, STAT_crit_chance) + skillBonus;
 
       fade_out;
 
       // Heal crippled limbs.
-      if (not isFirstAid and (not isRepair or not isRobot) and critter_is_crippled(target)) then begin
+      if (isFirstAid == false and (isRepair == false or isRobot == false) and critter_is_crippled(target)) then begin
          // Lazy init healable flags
-         if (not healable_damage_flags) then
+         if (healable_damage_flags == 0) then
             healable_damage_flags := array_fixed([
                DAM_BLIND,
                DAM_CRIP_ARM_LEFT,
@@ -229,7 +231,7 @@ procedure use_healing_skill(variable user, variable target, variable skill, vari
             ]);
 
          for (i := 0; i < len_array(healable_damage_flags); i++) begin
-            if (not critter_has_dmg_flag(target, healable_damage_flags[i])) then
+            if (critter_has_dmg_flag(target, healable_damage_flags[i]) == false) then
                continue;
 
             healingAttempts += 1;
@@ -254,7 +256,7 @@ procedure use_healing_skill(variable user, variable target, variable skill, vari
 
       // Restore hit points.
       roll := (roll_vs_skill(user, skill, critChance) if isFirstAid else roll_check(has_skill(user, skill), critChance))
-         if (isRepair or not isRobot)
+         if (isRepair or isRobot == false)
          else ROLL_FAILURE;
 
       if (roll == ROLL_SUCCESS or roll == ROLL_CRITICAL_SUCCESS) then begin
@@ -262,7 +264,7 @@ procedure use_healing_skill(variable user, variable target, variable skill, vari
             minHpToHeal := (1 if isFirstAid else 4),
             maxHpToHeal := (5 if isFirstAid else 10),
             hpToHeal;
-         if (user == dude_obj and not isRepair) then begin
+         if (user == dude_obj and isRepair == false) then begin
             variable healerRank := has_trait(TRAIT_PERK, user, PERK_healer);
             minHpToHeal += 4 * healerRank;
             maxHpToHeal += 10 * healerRank;
@@ -275,7 +277,7 @@ procedure use_healing_skill(variable user, variable target, variable skill, vari
             display_msg(sprintf(mstr_skill(500), math_min(maxHp - curHp, hpToHeal)));
          end
 
-         if (not skillUseSlotAdded) then
+         if (skillUseSlotAdded == false) then
             call skill_use_slot_add(skill);
 
          clear_critter_combat_flag(target, COMBAT_STATE_FLEEING);
@@ -352,7 +354,7 @@ procedure protinst_use_item_on(variable user, variable target, variable item) be
       return 0;
    end
 
-   if (not use_healing_skill(user, target, skill, skillBonus)) then
+   if (use_healing_skill(user, target, skill, skillBonus) == false) then
       return 0;
 
    if (random(1, 10) != 1) then
