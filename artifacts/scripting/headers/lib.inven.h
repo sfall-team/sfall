@@ -57,7 +57,7 @@ end
  */
 procedure unwield_armor(variable critter) begin
    variable armor;
-   if (not(critter)) then return;
+   if (critter == 0) then return;
    if (critter_wearing_armor(critter)) then begin
       armor := critter_inven_obj(critter,INVEN_TYPE_WORN);
       rm_obj_from_inven(critter, armor);
@@ -93,7 +93,7 @@ procedure remove_items_pid(variable invenObj, variable itemPid, variable quantit
       toRemoveQty;
       actualQty;
    end
-   if (not(invenObj)) then return;
+   if (invenObj == 0) then return;
    actualQty := obj_is_carrying_obj_pid(invenObj, itemPid);
    if (quantity > actualQty or quantity < 0) then begin
       quantity := actualQty;

@@ -172,7 +172,7 @@ end
 procedure get_empty_array_index(variable array) begin
    variable zero := false;
    variable i := 0;
-   while i < len_array(array) and not(zero) do begin
+   while (i < len_array(array) and zero == false) do begin
       if (array[i] == 0) then begin
          zero := true; // break
       end else begin
@@ -471,14 +471,14 @@ procedure add_array_set(variable array, variable item) begin
    len := len_array(array);
 
    // search for first empty space and also check if item exists
-   while i < len and not(zero) do begin
+   while (i < len and zero == false) do begin
       if (array[i] == 0) then begin
          zero := true; // break
          i--;
       end else if (array[i] == item) then exist := true;
       i++;
    end
-   if not(exist) then begin
+   if (exist == false) then begin
       // if no empty space, resize array
       if (i == len) then begin
          resize_array(array, len + ARRAY_SET_BLOCK_SIZE);
@@ -503,7 +503,7 @@ procedure remove_array_set(variable array, variable item) begin
 
    len := len_array(array);
    // search for first empty space and also check if item exists
-   while (i < len and not(zero)) do begin
+   while (i < len and zero == false) do begin
       if (array[i] == 0) then begin
          zero := true; // break
          i--;
@@ -603,7 +603,7 @@ procedure add_array_block(variable arr, variable blocksize) begin
    end
    // find empty array index
    index := 0;
-   while index < len_array(arr) and not(zero) do begin
+   while (index < len_array(arr) and zero == false) do begin
       if (get_array(arr, index) == ARRAY_EMPTY_INDEX) then begin
          // this index is empty, place struct here
          zero := true; // break
@@ -775,7 +775,7 @@ end
 procedure debug_array_str_deep(variable arr, variable levels, variable prefix := false) begin
 #define _newline if (levels > 1) then s += "\n";
 #define _indent ii := 0; while (ii < levels - 1) do begin s += "   "; ii++; end
-#define _value(v) (v if (levels <= 1 or typeof(v) != VALTYPE_INT or not array_exists(v)) else debug_array_str_deep(v, levels - 1))
+#define _value(v) (v if (levels <= 1 or typeof(v) != VALTYPE_INT or array_exists(v) == false) else debug_array_str_deep(v, levels - 1))
    variable i := 0, ii, k, v, s, len;
    len := len_array(arr);
    if (array_is_map(arr)) then begin  // print assoc array

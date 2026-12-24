@@ -46,7 +46,7 @@ procedure start begin
       if (onlyOnce == 1 and combat_is_initialized) then begin
          onlyOnce := 2;
          call set_door_flag(0); // reset flag when entering combat mode
-      end else if (onlyOnce == 2 and not(combat_is_initialized)) then begin
+      end else if (onlyOnce == 2 and combat_is_initialized == false) then begin
          onlyOnce := 1;
          if (sfall_ver_major >= 4) then set_global_script_repeat(0);
          call set_door_flag(FLAG_WALKTHRU); // set flag after combat mode ends

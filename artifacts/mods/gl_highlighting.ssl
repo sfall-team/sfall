@@ -15,7 +15,7 @@
    NOTE: this script requires compiler from sfall modderspack with -s option
    (short circuit evaluation)
 
-   version 1.3
+   version 1.4
 
 **/
 
@@ -51,7 +51,7 @@ end
 
 procedure DudeCanSee(variable obj) begin
    variable block := obj_blocking_line(dude_obj, tile_num(obj), BLOCKING_TYPE_SHOOT);
-   return not block or block == obj or tile_num(block) == tile_num(obj);
+   return block == 0 or block == obj or tile_num(block) == tile_num(obj);
 end
 
 procedure DudeCanHear(variable obj) begin
@@ -65,13 +65,13 @@ end
 procedure GetOutlineColor(variable obj, variable isCritter) begin
    if isCritter then begin
       if get_team(obj) == get_team(dude_obj) then return OUTLINE_GREEN_GLOW;
-      if not DudeCanSee(obj) then begin
+      if DudeCanSee(obj) == false then begin
          if (DudeCanHear(obj)) then return OUTLINE_DARK_YELLOW;
          return 0;
       end
       return OUTLINE_RED_GLOW;
    end
-   if checkLOS and not DudeCanSee(obj) then
+   if checkLOS and DudeCanSee(obj) == false then
       return 0;
 
    if obj_type(obj) == OBJ_TYPE_CRITTER then
@@ -84,7 +84,7 @@ procedure GetOutlineColor(variable obj, variable isCritter) begin
 end
 
 procedure ToggleHighlightObject(variable obj, variable enable, variable isCritter) begin
-   if (not alsoContainer or obj_item_subtype(obj) != item_type_container) and NO_HIGHLIGHT(obj) then return;
+   if (alsoContainer == 0 or obj_item_subtype(obj) != item_type_container) and NO_HIGHLIGHT(obj) then return;
 
    set_outline(obj, GetOutlineColor(obj, isCritter) if enable else 0);
 end
@@ -100,7 +100,7 @@ procedure ToggleHighlight(variable enable) begin
       foreach obj in list_as_array(LIST_CRITTERS) begin
          if obj and obj != dude_obj then begin
             isCorpse := critter_state(obj) == CRITTER_IS_DEAD;
-            if (alsoCritter and not isCorpse) or (isCorpse and not NO_STEAL(obj)) then begin
+            if (alsoCritter and isCorpse == false) or (isCorpse and NO_STEAL(obj) == 0) then begin
                call ToggleHighlightObject(obj, enable, not isCorpse);
             end
          end
@@ -119,7 +119,7 @@ procedure KeyPressHandler begin
             scanCode := get_sfall_arg,
             scanner, charges;
 
-   if scanCode == highlightKey and not(get_game_mode bwand bwnot(COMBAT bwor PCOMBAT)) then begin
+   if scanCode == highlightKey and (get_game_mode bwand bwnot(COMBAT bwor PCOMBAT)) == 0 then begin
       if pressed then begin
          set_global_script_repeat(REPEAT_FRAMES);
          if motionScanner then begin
@@ -202,7 +202,7 @@ procedure start begin
       register_hook_proc(HOOK_INVENTORYMOVE, InventoryMoveHandler);
       set_global_script_type(1);
    end else begin
-      if isHighlight and not(get_game_mode bwand bwnot(COMBAT bwor PCOMBAT)) then begin
+      if isHighlight and (get_game_mode bwand bwnot(COMBAT bwor PCOMBAT)) == 0 then begin
          call ToggleHighlight(true);
       end
    end
