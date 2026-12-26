@@ -138,6 +138,7 @@
 #define FO_VAR_gCurrentFont               0x58E93C
 #define FO_VAR_gdBarterMod                0x51873C
 #define FO_VAR_gdialog_speech_playing     0x518710
+#define FO_VAR_gdialog_window_created     0x5186EC
 #define FO_VAR_gDialogMusicVol            0x5187D8
 #define FO_VAR_gdNumOptions               0x5186D8
 #define FO_VAR_gIsSteal                   0x51D430
@@ -147,6 +148,7 @@
 #define FO_VAR_gmouse_current_cursor      0x518C0C
 #define FO_VAR_gmouse_enabled             0x518BFC
 #define FO_VAR_gmouse_initialized         0x518BF8
+#define FO_VAR_gmouse_scrolling_enabled   0x518C08
 #define FO_VAR_gmovie_played_list         0x596C78
 #define FO_VAR_GNW_win_init_flag          0x51E3E0
 #define FO_VAR_GNW95_DDPrimaryPalette     0x51E2BC

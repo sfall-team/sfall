@@ -3156,6 +3156,9 @@ static void FixCreateBarterButton() {
 static __declspec(naked) void gdialog_window_create_hook() {
 	__asm {
 		call fo::funcoffs::art_ptr_unlock_;
+		// for exit_inventory_hook (cursor is 0 when exiting barter inventory)
+		mov  eax, 1; // cursorType: standard arrow
+		call fo::funcoffs::gmouse_set_cursor_;
 		cmp  dword ptr ds:[FO_VAR_dialog_red_button_down_buf], 0;
 		jz   FixCreateBarterButton;
 		retn;
@@ -3982,6 +3985,24 @@ end:
 	}
 }
 
+static __declspec(naked) void exit_inventory_hook() {
+	__asm {
+		test edi, edi; // enable map background processes?
+		jz   setCur;
+		// start_gdialog call outside talk_p_proc and other inventory cases
+		call fo::funcoffs::gmouse_enable_;
+		call InDialog;
+		test eax, eax;
+		jz   end;
+		mov  dword ptr ds:[FO_VAR_gmouse_scrolling_enabled], 0; // disable edge scrolling
+end:
+		retn;
+setCur: // talk_p_proc -> start_gdialog
+		xor  eax, eax; // cursorType: none
+		jmp  fo::funcoffs::gmouse_set_cursor_;
+	}
+}
+
 void BugFixes::init() {
 	#ifndef NDEBUG
 	LoadGameHook::OnBeforeGameClose() += PrintAddrList;
@@ -4454,7 +4475,7 @@ void BugFixes::init() {
 		dlogr("Applying start_gdialog argument fix.", DL_FIX);
 		MakeCall(0x456F08, op_start_gdialog_hack);
 	} else {
-		// Fix crash when calling start_gdialog outside of the talk_p_proc procedure for talking heads
+		// Fix crash when calling start_gdialog outside the talk_p_proc procedure for talking heads
 		__int64 data = 0x900C24448B; // mov eax, [esp + 0x3C - 0x30] (fix dialog_target)
 		SafeWriteBytes(0x456F08, (BYTE*)&data, 5);
 	}
@@ -4926,6 +4947,9 @@ void BugFixes::init() {
 		//0x489065, // obj_load_func_ (inlined, not needed)
 		//0x48D4C8  // obj_load_obj_ (inlined, not needed)
 	});
+
+	// Fix to prevent edge scrolling while in dialogue after leaving the barter screen
+	HookCall(0x46FCB5, exit_inventory_hook);
 }
 
 }
