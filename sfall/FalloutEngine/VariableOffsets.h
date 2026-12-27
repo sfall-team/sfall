@@ -402,6 +402,7 @@
 #define FO_VAR_topFileID                  0x6B2780
 #define FO_VAR_trait_data                 0x51DB84
 #define FO_VAR_trait_message_file         0x66BE38
+#define FO_VAR_updateAreaPixelBounds      0x639D90  // RECT struct
 #define FO_VAR_use_language               0x510898  // aka _darn_foreigners
 #define FO_VAR_view_page                  0x664520
 #define FO_VAR_wd_obj                     0x59E98C

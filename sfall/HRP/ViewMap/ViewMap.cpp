@@ -357,6 +357,35 @@ tileMin:
 	}
 }
 
+static long originX;
+static long originY;
+
+static __declspec(naked) void obj_offset_table_init_hook() {
+	static const DWORD obj_offset_table_init_Error = 0x48CD8A;
+	__asm {
+		mov  originX, eax; // _updateAreaPixelBounds.x
+		mov  originY, edx; // _updateAreaPixelBounds.y
+		call fo::funcoffs::tile_num_;
+chkTile:
+		cmp  eax, -1; // originTile, -1 if invalid
+		jne  end;
+		mov  ebx, [FO_VAR_updateAreaPixelBounds + 0xC]; // _updateAreaPixelBounds.offy
+		cmp  originY, ebx;
+		jge  error; // originTile is still -1 (invalid)
+		add  originX, 64;
+		add  originY, 48;
+		mov  eax, originX;
+		mov  edx, originY;
+		call fo::funcoffs::tile_num_;
+		jmp  chkTile;
+end:
+		retn;
+error:
+		add  esp, 4;
+		jmp  obj_offset_table_init_Error;
+	}
+}
+
 // Implementation of tile_num_ engine function without checking the grid boundary (from HRP 3.0.6 by Mash)
 static long __fastcall tile_num_HRP(long x, long y) {
 	long X, Y;
@@ -416,7 +445,7 @@ static long __fastcall tile_num_HRP(long x, long y) {
 	return (grid_width * yTile) + (grid_width - 1 - xTile);
 }
 
-static __declspec(naked) void obj_render_pre_roof_hack_tile_num() {
+static __declspec(naked) void obj_render_pre_roof_hook_tile_num() {
 	__asm {
 		push ecx;
 		call tile_num_HRP;
@@ -425,10 +454,19 @@ static __declspec(naked) void obj_render_pre_roof_hack_tile_num() {
 	}
 }
 
-static __declspec(naked) void obj_create_intersect_list_hack_tile_num() {
+static __declspec(naked) void obj_create_intersect_list_hook_tile_num() {
 	__asm {
 		mov  ecx, eax;
 		jmp  tile_num_HRP;
+	}
+}
+
+static __declspec(naked) void obj_offset_table_init_hook_tile_num() {
+	__asm {
+		push ecx;
+		call tile_num_HRP;
+		pop  ecx;
+		retn;
 	}
 }
 
@@ -450,9 +488,13 @@ void ViewMap::init() {
 
 	// Fixes from 3.06 (fix crashes when going beyond the limits of the vanilla grid size of the map)
 	sf::MakeCall(0x489665, obj_render_pre_roof_hack);
-	sf::HookCall(0x4895B7, obj_render_pre_roof_hack_tile_num); // replace the tile_num_ function
+	sf::HookCall(0x4895B7, obj_render_pre_roof_hook_tile_num); // replace the tile_num_ function
 	sf::MakeCall(0x48C66B, obj_create_intersect_list_hack, 1);
-	sf::HookCall(0x48C5F3, obj_create_intersect_list_hack_tile_num); // replace the tile_num_ function
+	sf::HookCall(0x48C5F3, obj_create_intersect_list_hook_tile_num); // replace the tile_num_ function
+	// Fix for objects not being rendered at ultra-high resolutions
+	sf::HookCall(0x48CBF7, obj_offset_table_init_hook);
+	sf::SafeWrite32(0x48CC30, (DWORD)&originX);
+	sf::HookCall(0x48CC72, obj_offset_table_init_hook_tile_num); // replace the tile_num_ function
 
 	obj_on_screen_rect.width = Setting::ScreenWidth();
 	obj_on_screen_rect.height = Setting::ScreenHeight(); // (maybe it should take into account the interface bar)
