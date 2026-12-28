@@ -4003,6 +4003,25 @@ setCur: // talk_p_proc -> start_gdialog
 	}
 }
 
+static __declspec(naked) void skill_check_stealing_hook() {
+	__asm {
+		call fo::funcoffs::object_name_;
+		push eax;
+		mov  ecx, [esp + 0x68 - 0x1C + 4]; // format (msgfile.message)
+		push ecx;
+		lea  eax, messageBuffer; // buf
+		push eax;
+		call fo::funcoffs::sprintf_;
+		add  esp, 12;
+		mov  byte ptr messageBuffer[MAX_PATH - 1], '\0'; // truncate
+		lea  eax, messageBuffer;
+		call fo::funcoffs::display_print_;
+		pop  edx;
+		add  edx, 26;; // offset to next section (0x4ABD42, 0x4ABD95)
+		jmp  edx;
+	}
+}
+
 void BugFixes::init() {
 	#ifndef NDEBUG
 	LoadGameHook::OnBeforeGameClose() += PrintAddrList;
@@ -4950,6 +4969,10 @@ void BugFixes::init() {
 
 	// Fix to prevent edge scrolling while in dialogue after leaving the barter screen
 	HookCall(0x46FCB5, exit_inventory_hook);
+
+	// Fix crash when stealing/planting an item with a long name (buffer size was 60)
+	// Increase text buffer size to 260, matching obj_look_at_func_ and obj_examine_func_
+	HookCalls(skill_check_stealing_hook, {0x4ABD23, 0x4ABD76});
 }
 
 }
