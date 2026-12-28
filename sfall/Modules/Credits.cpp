@@ -72,6 +72,8 @@ static const char* ExtraLines[] = {
 	"Drobovik",
 	"burn",
 	"Lexx",
+	"Cambragol",
+	"Mike K",
 	"Anyone who has used sfall in their own mods",
 	"The bug reporters and feature requesters",
 	"",
