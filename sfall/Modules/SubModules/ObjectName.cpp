@@ -51,7 +51,7 @@ const char* __stdcall ObjectName::GetName(fo::GameObject* object) {
 }
 
 static __declspec(naked) void critter_name_hack() {
-	static DWORD critter_name_Ret = 0x42D125;
+	static const DWORD critter_name_Ret = 0x42D125;
 	using namespace fo::Fields;
 	__asm {
 		push ebx; // object
@@ -67,7 +67,7 @@ override:
 }
 
 static __declspec(naked) void critter_name_hack_check() {
-	static DWORD critter_name_check_Ret = 0x42D12F;
+	static const DWORD critter_name_check_Ret = 0x42D12F;
 	using namespace fo::Fields;
 	__asm {
 		mov  ecx, [ebx + scriptId];
@@ -117,6 +117,43 @@ getLast:
 	}
 }
 
+// Truncate name string to 80 characters
+static char* __fastcall TruncateName(char* name) {
+	if (name && strnlen(name, 81) > 80) name[80] = '\0';
+	return name;
+}
+
+static __declspec(naked) void proto_get_msg_info_hack() {
+	static const DWORD proto_get_msg_info_Ret = 0x49EAF3;
+	__asm {
+		cmp  eax, 1;
+		jne  skip; // message not found
+		test esi, esi; // 0 - name, 1 - description
+		jnz  notName;
+		mov  ecx, [esp + 0x20 - 0x20 + 0xC + 4]; // msg.message
+		call TruncateName;
+notName:
+		retn;
+skip:
+		add  esp, 4;
+		jmp  proto_get_msg_info_Ret;
+	}
+}
+
+static __declspec(naked) void critter_name_hack_scrname() {
+	static const DWORD critter_name_Ret = 0x42D125;
+	__asm {
+		cmp  byte ptr [eax], '\0';
+		je   skip; // empty string
+		mov  ecx, eax;
+		call TruncateName;
+		add  esp, 4;
+		jmp  critter_name_Ret;
+skip:
+		retn; // get proto name instead
+	}
+}
+
 static void Reset() {
 	overrideScrName.clear();
 	lastNameSid = -1;
@@ -130,6 +167,11 @@ void ObjectName::init() {
 	MakeCall(0x42D0C4, critter_name_hack_check, 1);
 	MakeCall(0x42D12A, critter_name_hack_end);
 	HookCall(0x477AE7, item_name_hook);
+
+	// Truncate object names from pro_*.msg
+	MakeCall(0x49EAEA, proto_get_msg_info_hack);
+	// Truncate critter names from scrname.msg
+	MakeCall(0x42D118, critter_name_hack_scrname);
 
 	LoadGameHook::OnBeforeMapLoad() += Reset;
 	LoadGameHook::OnGameReset() += []() {
