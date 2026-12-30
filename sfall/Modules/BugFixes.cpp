@@ -3500,7 +3500,7 @@ static __declspec(naked) void perk_add_effect_hook() {
 	}
 }
 
-////////////////////////////////////////////////////////////////////////////////
+///////////// Integer overflow fix for inventory item stack counts /////////////
 
 static __declspec(naked) void item_add_force_hack0() {
 	__asm { // eax - invenTable, edx - index
@@ -3546,6 +3546,110 @@ static __declspec(naked) void item_remove_mult_hack1() {
 end: // overwritten engine code
 		mov  eax, ebp;                     // item
 		retn;
+	}
+}
+
+static __declspec(naked) void item_move_func_hook() {
+	__asm {
+		test ecx, ecx; // move count
+		jg   end;
+		mov  eax, -1;  // set error
+		retn;
+end: // overwritten engine code
+		mov  rmObjHookType, 0x47761D; // call addr for HOOK_REMOVEINVENOBJ
+		jmp  fo::funcoffs::item_remove_mult_;
+	}
+}
+
+static __declspec(naked) void item_move_all_hack0() {
+	static const DWORD item_move_all_Ret = 0x4776D7;
+	__asm {
+		cmp  eax, edx; // eax - source, edx - target
+		je   skip;
+		// overwritten engine code
+		mov  edi, edx;
+		lea  ebp, [eax + inventory];
+		retn;
+skip:
+		add  esp, 4;
+		jmp  item_move_all_Ret;
+	}
+}
+
+static __declspec(naked) void item_move_all_hack1() {
+	__asm { // eax - invenItem
+		cmp  dword ptr [eax + 4], 0; // invenItem.count
+		jg   end;
+		mov  dword ptr [eax + 4], 1; // fix stack count
+end: // overwritten engine code
+		mov  ecx, [eax + 4];         // count
+		mov  eax, esi;               // source
+		retn;
+	}
+}
+
+static __declspec(naked) void item_move_all_hidden_hack0() {
+	static const DWORD item_move_all_hidden_Ret = 0x477764;
+	__asm {
+		cmp  eax, edx; // eax - source, edx - target
+		je   skip;
+		// overwritten engine code
+		mov  edx, [ebp];
+		xor  edi, edi
+		retn;
+skip:
+		add  esp, 4;
+		jmp  item_move_all_hidden_Ret;
+	}
+}
+
+static __declspec(naked) void item_move_all_hidden_hack1() {
+	__asm { // eax - invenTable, esi - index
+		cmp  dword ptr [esi + eax + 4], 0; // invenItem.count
+		jg   end;
+		mov  dword ptr [esi + eax + 4], 1; // fix stack count
+end: // overwritten engine code
+		mov  ebx, [esi + eax + 0];         // item
+		mov  ecx, [esi + eax + 4];         // count
+		retn;
+	}
+}
+
+static __declspec(naked) void item_destroy_all_hidden_hack() {
+	__asm { // eax - invenTable, esi - index
+		cmp  dword ptr [esi + eax + 4], 0; // invenItem.count
+		jg   end;
+		mov  dword ptr [esi + eax + 4], 1; // fix stack count
+end: // overwritten engine code
+		mov  ecx, [esi + eax + 0];
+		mov  eax, [ecx + protoId];
+		retn;
+	}
+}
+
+static __declspec(naked) void item_drop_all_hack() {
+	__asm { // eax - invenItem
+		cmp  dword ptr [eax + 4], 0; // invenItem.count
+		jg   end;
+		mov  dword ptr [eax + 4], 1; // fix stack count
+end: // overwritten engine code
+		mov  esi, [eax + 0]; // invenItem
+		cmp  dword ptr [esi + protoId], PID_BOTTLE_CAPS;
+		retn;
+	}
+}
+
+static __declspec(naked) void op_move_obj_inven_to_obj_hack() {
+	static const DWORD op_move_obj_inven_to_obj_Ret = 0x45C541;
+	__asm {
+		cmp  edx, [esp + 0x30 - 0x30 + 4]; // edx - source, [esp+4] - target
+		je   skip;
+		// overwritten engine code
+		mov  ecx, ds:[FO_VAR_obj_dude];
+		retn;
+skip:
+		add  esp, 4;
+		jmp  op_move_obj_inven_to_obj_Ret;
 	}
 }
 
@@ -4839,13 +4943,21 @@ void BugFixes::init() {
 	// Fix for xp being reset to 0 when selecting Here and Now perk at the maximum player level
 	HookCall(0x496C99, perk_add_effect_hook);
 
-	// Fix to prevent integer overflow for the number of items in a stack in the inventory
+	// Fix to prevent integer overflow in inventory item stack counts
 	// If the number of items in a stack is less than 1, it is considered an integer overflow
 	MakeCall(0x47732E, item_add_force_hack0, 2);   // before adding items
 	MakeCall(0x4773F0, item_add_force_hack1);      // after adding items
-	SafeWrite8(0x47739A, 0x77);                    // jg > ja (extra handling for adding ammo)
+	SafeWrite8(0x47739A, 0x77);                    // jg > ja (for adding ammo)
 	MakeCall(0x4774D6, item_remove_mult_hack0);    // before removing items
 	MakeCall(0x477503, item_remove_mult_hack1, 1); // after removing items
+	HookCall(0x477618, item_move_func_hook);       // check if move count <= 0
+	MakeCall(0x4776B3, item_move_all_hack0);       // check if source == target
+	MakeCall(0x4776C7, item_move_all_hack1);
+	MakeCall(0x4776F3, item_move_all_hidden_hack0); // check if source == target
+	MakeCall(0x477744, item_move_all_hidden_hack1, 2);
+	MakeCall(0x477797, item_destroy_all_hidden_hack, 1);
+	MakeCall(0x47783E, item_drop_all_hack, 1);
+	MakeCall(0x45C48E, op_move_obj_inven_to_obj_hack, 1); // check if source == target
 	MakeJump(0x4780AD, item_count_hack);
 	MakeCall(0x47A7C3, item_caps_adjust_hack, 1);  // for op_item_caps_adjust_
 	MakeJump(0x47A6C9, item_caps_total_hack);      // for op_item_caps_total_ and money display

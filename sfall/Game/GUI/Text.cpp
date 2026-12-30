@@ -244,7 +244,7 @@ void Text::init() {
 	sf::SafeWriteBatch<DWORD>((DWORD)printFunc, {0x46ED87, 0x49AD7A}); // setup_inventory_, obj_examine_
 	sf::SafeWrite32(0x472F9A, (DWORD)&inven_display_msg_line_break);   // inven_obj_examine_func_
 
-	// Prevent text buffer overrun in some engine functions
+	// Prevent text buffer overflow when printing some formatted strings
 	sf::HookCalls(sprintf_hook_safe_260c, {
 		0x49AD55, // obj_look_at_func_
 		0x49B03C, // obj_examine_func_ (dude description)
