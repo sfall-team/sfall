@@ -4091,6 +4091,15 @@ static __declspec(naked) void skill_check_stealing_hook() {
 	}
 }
 
+static __declspec(naked) void combat_get_loc_name_hack() {
+	__asm {
+		mov  eax, ds:[FO_VAR_proto_none_str]; // "none" string from proto.msg
+		add  esp, 16;
+		pop  ebx;
+		retn;
+	}
+}
+
 // Missing game initialization
 void BugFixes::OnBeforeGameInit() {
 	Initialization();
@@ -5076,6 +5085,9 @@ void BugFixes::init() {
 	// Increase text buffer size to 260, matching obj_look_at_func_ and obj_examine_func_
 	const DWORD stealMsgPrintAddr[] = {0x4ABD23, 0x4ABD76};
 	HookCalls(skill_check_stealing_hook, stealMsgPrintAddr);
+
+	// Fix broken combat messages when critter hit location labels are missing from combat.msg
+	MakeJump(0x42616D, combat_get_loc_name_hack);
 }
 
 }
