@@ -4107,6 +4107,15 @@ static __declspec(naked) void skill_check_stealing_hook() {
 	}
 }
 
+static __declspec(naked) void combat_get_loc_name_hack() {
+	__asm {
+		mov  eax, ds:[FO_VAR_proto_none_str]; // "none" string from proto.msg
+		add  esp, 16;
+		pop  ebx;
+		retn;
+	}
+}
+
 void BugFixes::init() {
 	#ifndef NDEBUG
 	LoadGameHook::OnBeforeGameClose() += PrintAddrList;
@@ -5061,6 +5070,9 @@ void BugFixes::init() {
 	// Fix crash when stealing/planting an item with a long name (buffer size was 60)
 	// Increase text buffer size to 260, matching obj_look_at_func_ and obj_examine_func_
 	HookCalls(skill_check_stealing_hook, {0x4ABD23, 0x4ABD76});
+
+	// Fix broken combat messages when critter hit location labels are missing from combat.msg
+	MakeJump(0x42616D, combat_get_loc_name_hack);
 }
 
 }
