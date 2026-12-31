@@ -111,7 +111,7 @@ void Text::init() {
 	sf::SafeWriteBatch<DWORD>((DWORD)&sf_display_print_alt, displayPrintAltAddr);
 	sf::SafeWrite32(0x472F9A, (DWORD)&sf_inven_display_msg); // inven_obj_examine_func_
 
-	// Prevent text buffer overrun in some engine functions
+	// Prevent text buffer overflow when printing some formatted strings
 	const DWORD sprintf260cAddr[] = {
 		0x49AD55, // obj_look_at_func_
 		0x49B03C, // obj_examine_func_ (dude description)
