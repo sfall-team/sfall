@@ -2953,10 +2953,18 @@ skip:
 	}
 }
 
-static __declspec(naked) void wmWorldMap_hook_set_car_area() {
+static __declspec(naked) void wmWorldMap_hook_car_town_btn() {
 	__asm {
 		mov  dword ptr ds:[FO_VAR_Move_on_Car], 0;
 		jmp  fo::funcoffs::wmMatchAreaContainingMapIdx_;
+	}
+}
+
+static __declspec(naked) void wmWorldMap_hook_car_area_pos() {
+	__asm {
+		mov  edx, ds:[FO_VAR_world_ypos];
+		mov  eax, ds:[FO_VAR_world_xpos];
+		jmp  fo::funcoffs::wmMatchWorldPosToArea_;
 	}
 }
 
@@ -4767,7 +4775,9 @@ void BugFixes::init() {
 		MakeCall(0x4C2367, wmInterfaceInit_hack);
 	}
 	// Fix for the "Move_on_Car" engine variable not being reset when entering a location via the Town/World button
-	HookCall(0x4C0532, wmWorldMap_hook_set_car_area);
+	HookCall(0x4C0532, wmWorldMap_hook_car_town_btn);
+	// Fix for the "car outta gas" location following the cursor instead of the player's position
+	HookCall(0x4BFFA8, wmWorldMap_hook_car_area_pos);
 
 	// Place the player on a nearby empty tile if the entrance tile is blocked by another object when entering a map
 	HookCall(0x4836F8, map_check_state_hook);
