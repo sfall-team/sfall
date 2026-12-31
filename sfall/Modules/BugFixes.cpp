@@ -3502,6 +3502,28 @@ static __declspec(naked) void perk_add_effect_hook() {
 
 ///////////// Integer overflow fix for inventory item stack counts /////////////
 
+static __declspec(naked) void obj_load_func_hack_inven() {
+	__asm { // ebp - inventory, edi - index
+		mov  eax, [ebp + 8]; // inventory.inv_table
+		cmp  dword ptr [edi + eax + 4], 0; // invenItem.count
+		jg   end;
+		mov  dword ptr [edi + eax + 4], 1; // fix stack count
+end: // overwritten engine code
+		cmp  dword ptr [esp + 0x40 - 0x3C + 4], 0;
+		retn;
+	}
+}
+
+static __declspec(naked) void obj_load_obj_hook_inven() {
+	__asm { // edx - invenItem
+		cmp  dword ptr [edx + 4], 0; // invenItem.count
+		jg   end;
+		mov  dword ptr [edx + 4], 1; // fix stack count
+end:
+		jmp  fo::funcoffs::obj_load_obj_;
+	}
+}
+
 static __declspec(naked) void item_add_force_hack0() {
 	__asm { // eax - invenTable, edx - index
 		cmp  dword ptr [eax + edx + 4], 0; // invenItem.count
@@ -3545,6 +3567,18 @@ static __declspec(naked) void item_remove_mult_hack1() {
 		mov  dword ptr [ecx + eax + 4], INT_MAX; // set max (overflow after changing)
 end: // overwritten engine code
 		mov  eax, ebp;                     // item
+		retn;
+	}
+}
+
+static __declspec(naked) void item_caps_adjust_hack() {
+	__asm {
+		test edi, edi;     // new caps count
+		jg   end;
+		mov  edi, INT_MAX; // set max (overflow after changing)
+end: // overwritten engine code
+		xor  ecx, ecx;
+		mov  [edx + esi * 8 + 4], edi; // count
 		retn;
 	}
 }
@@ -3633,7 +3667,7 @@ static __declspec(naked) void item_drop_all_hack() {
 		jg   end;
 		mov  dword ptr [eax + 4], 1; // fix stack count
 end: // overwritten engine code
-		mov  esi, [eax + 0]; // invenItem
+		mov  esi, [eax + 0];
 		cmp  dword ptr [esi + protoId], PID_BOTTLE_CAPS;
 		retn;
 	}
@@ -3650,67 +3684,6 @@ static __declspec(naked) void op_move_obj_inven_to_obj_hack() {
 skip:
 		add  esp, 4;
 		jmp  op_move_obj_inven_to_obj_Ret;
-	}
-}
-
-static __declspec(naked) void item_count_hack() {
-	static const DWORD item_count_Ret = 0x4780DB;
-	__asm { // eax - invenItem
-		cmp  dword ptr [eax + 4], 0; // invenItem.count
-		jg   end;
-		mov  dword ptr [eax + 4], 1; // fix stack count
-end: // overwritten engine code
-		mov  edx, [eax + 4];         // count
-		// Fix item_count_ function returning incorrect value when there is a container item inside
-		jmp  item_count_Ret;
-	}
-}
-
-static __declspec(naked) void item_caps_adjust_hack() {
-	__asm {
-		test edi, edi;     // new caps count
-		jg   end;
-		mov  edi, INT_MAX; // set max (overflow after changing)
-end: // overwritten engine code
-		xor  ecx, ecx;
-		mov  [edx + esi * 8 + 4], edi; // count
-		retn;
-	}
-}
-
-static __declspec(naked) void item_caps_total_hack() {
-	static const DWORD item_caps_total_Ret = 0x47A6E5;
-	__asm { // edi - invenItem (caps)
-		cmp  dword ptr [edi + 4], 0; // invenItem.count
-		jg   end;
-		mov  dword ptr [edi + 4], 1; // fix stack count
-end: // overwritten engine code
-		add  edx, [edi + 4];         // accumulate quantity
-		jmp  item_caps_total_Ret;
-	}
-}
-
-static __declspec(naked) void inven_pid_quantity_carried_hack() {
-	__asm {
-		mov  eax, [esp + 0x18 - 0x18 + 4]; // invenItem
-		cmp  dword ptr [eax + 4], 0;       // invenItem.count
-		jg   end;
-		mov  dword ptr [eax + 4], 1;       // fix stack count
-end: // overwritten engine code
-		add  ebx, [eax + 4];               // accumulate quantity
-		retn;
-	}
-}
-
-static __declspec(naked) void display_inventory_hack_info() {
-	__asm { // eax - invenItem
-		cmp  dword ptr [eax + 4], 0; // invenItem.count
-		jg   end;
-		mov  dword ptr [eax + 4], 1; // fix stack count
-end: // overwritten engine code
-		mov  edx, [eax + 4];         // count
-		mov  eax, [eax];             // item
-		retn;
 	}
 }
 
@@ -4945,11 +4918,15 @@ void BugFixes::init() {
 
 	// Fix to prevent integer overflow in inventory item stack counts
 	// If the number of items in a stack is less than 1, it is considered an integer overflow
+	MakeCall(0x488F6F, obj_load_func_hack_inven);  // on map load
+	HookCall(0x48D55D, obj_load_obj_hook_inven);   // on map and savegame load
 	MakeCall(0x47732E, item_add_force_hack0, 2);   // before adding items
 	MakeCall(0x4773F0, item_add_force_hack1);      // after adding items
 	SafeWrite8(0x47739A, 0x77);                    // jg > ja (for adding ammo)
 	MakeCall(0x4774D6, item_remove_mult_hack0);    // before removing items
 	MakeCall(0x477503, item_remove_mult_hack1, 1); // after removing items
+	MakeCall(0x47A7C3, item_caps_adjust_hack, 1);  // for op_item_caps_adjust_
+	SafeWrite8(0x4705E9, 0x76); // jle > jbe (for ammo counter in display_inventory_info_)
 	HookCall(0x477618, item_move_func_hook);       // check if move count <= 0
 	MakeCall(0x4776B3, item_move_all_hack0);       // check if source == target
 	MakeCall(0x4776C7, item_move_all_hack1);
@@ -4958,17 +4935,6 @@ void BugFixes::init() {
 	MakeCall(0x477797, item_destroy_all_hidden_hack, 1);
 	MakeCall(0x47783E, item_drop_all_hack, 1);
 	MakeCall(0x45C48E, op_move_obj_inven_to_obj_hack, 1); // check if source == target
-	MakeJump(0x4780AD, item_count_hack);
-	MakeCall(0x47A7C3, item_caps_adjust_hack, 1);  // for op_item_caps_adjust_
-	MakeJump(0x47A6C9, item_caps_total_hack);      // for op_item_caps_total_ and money display
-	MakeCall(0x471D08, inven_pid_quantity_carried_hack, 1); // for op_obj_is_carrying_obj_pid_
-	MakeCalls(display_inventory_hack_info, { // when displaying the inventory list
-		0x470253, // display_inventory_
-		0x470506, // display_target_inventory_
-		//0x475481, // display_table_inventories_
-		//0x4756B1  // display_table_inventories_
-	});
-	SafeWrite8(0x4705E9, 0x76); // jle > jbe (for ammo counter in display_inventory_info_)
 
 	// Fix for clickability issue of the "Use Inventory Item On" action when the selected item overlaps an object
 	MakeCall(0x44BFB9, gmouse_handle_event_hack_use_inv, 2);
