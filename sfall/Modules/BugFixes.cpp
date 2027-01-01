@@ -4070,6 +4070,82 @@ end:
 	}
 }
 
+static __declspec(naked) void obj_load_func_hack_error0() {
+	__asm {
+		mov  eax, [esp + 0x40 - 0x1C + 4 + 4]; // counter
+		mov  [ebp], eax; // inventory.inv_size
+		mov  eax, -1;
+		retn;
+	}
+}
+
+static __declspec(naked) void obj_load_func_hack_error1() {
+	static const DWORD obj_load_func_Ret = 0x489092;
+	__asm {
+		test eax, eax;
+		jz   skip; // no error from obj_load_obj_
+		mov  eax, [esp + 0x40 - 0x1C + 4]; // counter
+		mov  [ebp], eax; // inventory.inv_size
+		mov  eax, -1;
+		add  esp, 4;
+		jmp  obj_load_func_Ret;
+skip:
+		retn;
+	}
+}
+
+static __declspec(naked) void obj_load_obj_hack_error0() {
+	static const DWORD obj_load_obj_Ret = 0x48D595;
+	__asm {
+		test eax, eax;
+		jz   skip; // no error from obj_create_object_ or obj_read_obj_
+		mov  eax, [esp + 0x20 - 0x18 + 4]; // pointer inven ptr
+		mov  dword ptr [eax], 0;
+		mov  eax, -1;
+		add  esp, 4;
+		jmp  obj_load_obj_Ret;
+skip:
+		retn;
+	}
+}
+
+static __declspec(naked) void obj_load_obj_hack_error1() {
+	__asm {
+		mov  eax, [esp + 0x20 - 0x18 + 4]; // pointer inven ptr
+		mov  dword ptr [eax], 0;
+		mov  eax, -2;
+		retn;
+	}
+}
+
+static __declspec(naked) void obj_load_obj_hack_error2() {
+	__asm {
+		mov  eax, [esp + 0x20 - 0x10 + 4]; // counter
+		mov  [ebp], eax; // inventory.inv_size
+		mov  eax, [esp + 0x20 - 0x18 + 4]; // pointer inven ptr
+		mov  dword ptr [eax], 0;
+		mov  eax, -1;
+		retn;
+	}
+}
+
+static __declspec(naked) void obj_load_obj_hack_error3() {
+	static const DWORD obj_load_obj_Ret = 0x48D595;
+	__asm {
+		test eax, eax;
+		jz   skip; // no error from obj_load_obj_
+		mov  eax, [esp + 0x20 - 0x10 + 4]; // counter
+		mov  [ebp], eax; // inventory.inv_size
+		mov  eax, [esp + 0x20 - 0x18 + 4]; // pointer inven ptr
+		mov  dword ptr [eax], 0;
+		mov  eax, -1;
+		add  esp, 4;
+		jmp  obj_load_obj_Ret;
+skip:
+		retn;
+	}
+}
+
 static __declspec(naked) void exit_inventory_hook() {
 	__asm {
 		test edi, edi; // enable map background processes?
@@ -5063,6 +5139,16 @@ void BugFixes::init() {
 		//0x489065, // obj_load_func_ (inlined, not needed)
 		//0x48D4C8  // obj_load_obj_ (inlined, not needed)
 	});
+
+	// Fix uninitialized inventory item when obj_load_obj_ returns -2 (invalid FID)
+	// https://github.com/fallout2-ce/fallout2-ce/pull/1002
+	MakeCall(0x488F62, obj_load_func_hack_error0);
+	MakeCall(0x488FEE, obj_load_func_hack_error1, 1);
+	MakeCall(0x48D42E, obj_load_obj_hack_error0, 1); // fix handling of obj_create_object_ return value
+	MakeCall(0x48D440, obj_load_obj_hack_error0, 1); // fix handling of obj_read_obj_ return value
+	MakeCall(0x48D4D0, obj_load_obj_hack_error1);
+	MakeCall(0x48D543, obj_load_obj_hack_error2);
+	MakeCall(0x48D562, obj_load_obj_hack_error3);
 
 	// Fix to prevent edge scrolling while in dialogue after leaving the barter screen
 	HookCall(0x46FCB5, exit_inventory_hook);
