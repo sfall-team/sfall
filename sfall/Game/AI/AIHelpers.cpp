@@ -1,6 +1,6 @@
 /*
  *    sfall
- *    Copyright (C) 2008-2026  The sfall team
+ *    Copyright (C) 2008-2027  The sfall team
  *
  */
 
