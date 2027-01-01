@@ -343,6 +343,10 @@ void Skills::init() {
 	// 0x00000400 - Energy Weapon (forces weapon to use Energy Weapons skill)
 	HookCall(0x47831E, item_w_skill_hook);
 
+	// Change critter_mod_skill function to round half away from zero instead of toward zero
+	// eax, edx, ebx - the absolute value of edi (amount)
+	SafeWrite32(0x45B906, 0xE8D14090); // sub eax, edx; sar eax, 1 > inc eax; shr eax, 1
+
 	LoadGameHook::OnGameReset() += ResetOnGameLoad;
 
 	char buf[512], key[16];
